@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flood Rescue Dashboard | SOS Command Center</title>
+  <link rel="stylesheet" href="dashboard.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+  <style>
+    .counter-widget {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 20px;
+      margin-bottom: 40px;
+      max-width: 1200px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .counter-card {
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      padding: 24px;
+      text-align: center;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      animation: fadeIn 0.5s ease-out;
+    }
+
+    .counter-card:hover {
+      transform: translateY(-4px);
+    }
+
+    .counter-value {
+      font-size: 3rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+      line-height: 1;
+    }
+
+    .counter-label {
+      font-size: 1rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .counter-card.tier4 {
+      border-color: rgba(16, 185, 129, 0.3);
+    }
+    .counter-card.tier4 .counter-value,
+    .counter-card.tier4 .counter-label {
+      color: var(--success, #10b981);
+    }
+    .counter-card.tier4:hover {
+      border-color: var(--success, #10b981);
+      box-shadow: 0 10px 25px -5px rgba(16, 185, 129, 0.2);
+    }
+
+    .counter-card.tier3 {
+      border-color: rgba(59, 130, 246, 0.3); /* blue */
+    }
+    .counter-card.tier3 .counter-value,
+    .counter-card.tier3 .counter-label {
+      color: #3b82f6; 
+    }
+    .counter-card.tier3:hover {
+      border-color: #3b82f6;
+      box-shadow: 0 10px 25px -5px rgba(59, 130, 246, 0.2);
+    }
+
+    .counter-card.tier2 {
+      border-color: rgba(245, 158, 11, 0.3);
+    }
+    .counter-card.tier2 .counter-value,
+    .counter-card.tier2 .counter-label {
+      color: var(--warning, #f59e0b);
+    }
+    .counter-card.tier2:hover {
+      border-color: var(--warning, #f59e0b);
+      box-shadow: 0 10px 25px -5px rgba(245, 158, 11, 0.2);
+    }
+
+    .counter-card.tier1 {
+      border-color: rgba(239, 68, 68, 0.3);
+    }
+    .counter-card.tier1 .counter-value,
+    .counter-card.tier1 .counter-label {
+      color: var(--danger, #ef4444);
+    }
+    .counter-card.tier1:hover {
+      border-color: var(--danger, #ef4444);
+      box-shadow: 0 10px 25px -5px rgba(239, 68, 68, 0.2);
+    }
+  </style>
+</head>
+
+<body>
+  <div class="dashboard-header">
+    <h1>SOS Command Center</h1>
+    <p class="subtitle">Real-time Emergency Response & Rescue Coordination Dashboard</p>
+
+    <!-- Live Priority Tier Counter Widget -->
+    <div class="counter-widget">
+      <div class="counter-card tier4">
+        <div class="counter-value" id="count-tier4">0</div>
+        <div class="counter-label">Standard</div>
+      </div>
+      <div class="counter-card tier3">
+        <div class="counter-value" id="count-tier3">0</div>
+        <div class="counter-label">Moderate</div>
+      </div>
+      <div class="counter-card tier2">
+        <div class="counter-value" id="count-tier2">0</div>
+        <div class="counter-label">High Priority</div>
+      </div>
+      <div class="counter-card tier1">
+        <div class="counter-value" id="count-tier1">0</div>
+        <div class="counter-label">Critical</div>
+      </div>
+    </div>
+
+    <div id="filters">
+      <button onclick="filterSOS('ALL', this)" class="active">All Active Requests</button>
+      <button onclick="filterSOS('TIER1', this)">Tier 1 (Critical)</button>
+      <button onclick="filterSOS('TIER2', this)">Tier 2 (High)</button>
+      <button onclick="filterSOS('TIER3', this)">Tier 3 (Mod)</button>
+      <button onclick="filterSOS('TIER4', this)">Tier 4 (Std)</button>
+      <button onclick="toggleHeatmap()" id="btn-heatmap" style="background: linear-gradient(45deg, #ef4444, #f59e0b); color: white; border: none; font-weight: 800;">🔥 Proactive Risk Layer</button>
+    </div>
+  </div>
+
+  <div class="dashboard-grid">
+    <div class="map-section">
+      <div id="map-container">
+        <div id="map"></div>
+      </div>
+    </div>
+    
+    <div class="alerts-section">
+      <h2>Mass Rescue Zones</h2>
+      <p class="section-desc">Automatically detected high-density crisis clusters</p>
+      <div id="mass-rescue-panel">
+        <!-- Dynamic Mass Rescue Zones rendered here -->
+      </div>
+
+      <h2 style="margin-top: 30px;">Live Audio Broadcasts</h2>
+      <p class="section-desc">Real-time emergency voice transmissions via BroadcastChannel</p>
+      <div id="audio-broadcast-panel" style="display: flex; flex-direction: column; gap: 16px;">
+        <div style="text-align: center; color: var(--text-muted); font-size: 0.9rem; padding: 20px;">
+          Listening for live audio streams...
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="list-section">
+    <h2>Active Individual Requests</h2>
+    <div id="sos-container">
+      <!-- Dynamic SOS Cards will be rendered here -->
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+  <script src="dashboard.js"></script>
+  <script>
+    // Live emergency level counter update logic
+    function updateCounters() {
+      // Data source connected here: polling the existing global `allSOS` array populated by dashboard.js
+      const data = typeof allSOS !== 'undefined' ? allSOS : [];
+      let countT1 = 0, countT2 = 0, countT3 = 0, countT4 = 0;
+
+      data.forEach(sos => {
+        if (sos.status === 'RESOLVED') return;
+
+        const score = sos.dynamic_score || sos.priority_score || 0;
+        if (score >= 80) countT1++;
+        else if (score >= 50) countT2++;
+        else if (score >= 20) countT3++;
+        else countT4++;
+      });
+
+      const t4El = document.getElementById('count-tier4');
+      const t3El = document.getElementById('count-tier3');
+      const t2El = document.getElementById('count-tier2');
+      const t1El = document.getElementById('count-tier1');
+
+      if (t4El) t4El.innerText = countT4;
+      if (t3El) t3El.innerText = countT3;
+      if (t2El) t2El.innerText = countT2;
+      if (t1El) t1El.innerText = countT1;
+    }
+
+    // Poll every 1 second to stay dynamically synced with the data source
+    setInterval(updateCounters, 1000);
+    setTimeout(updateCounters, 100);
+  </script>
+</body>
+
+</html>
